@@ -52,7 +52,11 @@ int alsa_ctl (misc_t *misc, int action, int current_sink,
          if (getline (&str, &bytes, r) == -1)
             break;
          while (isspace (*++str));
-         *strrchr (str, ' ') = 0;
+         char *end = strrchr (str, ' ');
+         if (!end)
+            end = strchr (str, '\n');
+         if (end)
+            *end = 0;
          snprintf (sound_devices[current_sink].name, 80, "(alsa) %s", str);
          sprintf (misc->cmd, "LANGUAGE=C /usr/bin/amixer -D %s get Master playback",
                   sound_devices[current_sink].device);
