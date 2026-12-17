@@ -19,90 +19,76 @@
 
 #include "daisy.h"
 
-int get_page_number_2 (misc_t *misc, my_attribute_t *my_attribute,
-                       daisy_t *daisy, char *attr)
+static void free_page_refs (misc_t *misc)
+{
+   int n;
+
+   for (n = 0; n < misc->total_page_refs; n++)
+   {
+      free (misc->page_refs[n].smil);
+      free (misc->page_refs[n].id);
+   } // for
+   free (misc->page_refs);
+   misc->page_refs = NULL;
+   misc->total_page_refs = 0;
+} // free_page_refs
+
+static void add_page_ref (misc_t *misc, const char *href, int page)
+{
+// href is "file.smil#id", as found in a page marker of ncc.html
+   char *smil, *id;
+   page_ref_t *refs;
+
+   if (href == NULL || page <= 0 || ! strchr (href, '#'))
+      return;
+   smil = strdup (href);
+   id = strchr (smil, '#');
+   *id++ = 0;
+   refs = realloc (misc->page_refs,
+                   (misc->total_page_refs + 1) * sizeof (page_ref_t));
+   if (refs == NULL)
+   {
+      free (smil);
+      return;
+   } // if
+   misc->page_refs = refs;
+   refs[misc->total_page_refs].id = strdup (id);
+// keep only the file name: the smil files are looked up by name anyway
+   refs[misc->total_page_refs].smil =
+                     strdup (basename (convert_URL_name (misc, smil)));
+   refs[misc->total_page_refs].page = page;
+   misc->total_page_refs++;
+   free (smil);
+} // add_page_ref
+
+int get_page_number_2 (misc_t *misc, const char *smil_file, const char *id)
 {
 // function for daisy 2.02
-   char *src, *anchor;
-   xmlTextReaderPtr page;
-   htmlDocPtr doc;
+// The page markers are taken from ncc.html when the book is loaded
+// (see fill_daisy_struct_2 ()). They point to an element (<par> or
+// <text>) of a smil file. If the element with this id in smil_file is
+// one of them, set the current page number.
+   char *smil_name, *smil_copy;
+   int n, found = 0;
 
-   if (daisy[misc->playing].page_number == 0)
+   if (misc->total_page_refs == 0 || id == NULL || *id == 0)
       return 0;
-   anchor = strdup ("");
-   if (strchr (attr, '#'))
+   if (smil_file == NULL || *smil_file == 0)
+      return 0;
+   smil_copy = strdup (smil_file);
+   smil_name = basename (smil_copy);
+   for (n = 0; n < misc->total_page_refs; n++)
    {
-      free (anchor);
-      anchor = strdup (strchr (attr, '#') + 1);
-      *strchr (attr, '#') = 0;
-   } // if
-   if (! (src = get_realpath_name (misc->daisy_mp, attr)) ||
-       ! (doc = htmlParseFile (src, "UTF-8")) ||
-       ! (page = xmlReaderWalker (doc)))
-   {
-      int e;
-      char str[MAX_STR];
-
-      e = src ? errno : ENOENT;
-      snprintf (str, MAX_STR, gettext ("Cannot read %s"), src ? src : attr);
-      free (anchor);
-      free (src);
-      failure (misc, str, e);
-   } // if
-   if (*anchor)
-   {
-      do
+      if (strcmp (misc->page_refs[n].id, id) == 0 &&
+          strcasecmp (misc->page_refs[n].smil, smil_name) == 0)
       {
-         if (! get_tag_or_label (misc, my_attribute, page))
-         {
-            xmlTextReaderClose (page);
-            xmlFreeDoc (doc);
-            free (anchor);
-            free (src);
-            return 0;
-         } // if
-      } while (strcasecmp (my_attribute->id, anchor) != 0);
-   } // if
-   while (1)
-   {
-      if (! get_tag_or_label (misc, my_attribute, page))
-      {
-         xmlTextReaderClose (page);
-         xmlFreeDoc (doc);
-         free (anchor);
-         free (src);
-         return 0;
+         misc->current_page_number = misc->page_refs[n].page;
+         found = 1;
+         break;
       } // if
-      if (*misc->label && atoi (misc->label) != 0)
-      {
-         xmlTextReaderClose (page);
-         xmlFreeDoc (doc);
-         misc->current_page_number = atoi (misc->label);
-         free (anchor);
-         free (src);
-         return 1;
-      } // if
-   } // while
-
-   while (1)
-   {
-      if (*misc->label)
-      {
-         misc->current_page_number = atoi (misc->label);
-         free (anchor);
-         free (src);
-         return 1;
-      } // if
-      if (! get_tag_or_label (misc, my_attribute, misc->reader))
-      {
-         free (anchor);
-         free (src);
-         return 0;
-      } // if
-   } // while
-   attr = attr; // don't need it in eBook-speaker
-   free (anchor);
-   free (src);
+   } // for
+   free (smil_copy);
+   return found;
 } // get_page_number_2
 
 void parse_smil_2 (misc_t *misc, my_attribute_t *my_attribute, daisy_t *daisy)
@@ -243,6 +229,7 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
    int indent, i;
    xmlTextReaderPtr ncc;
    htmlDocPtr doc;
+   char *heading_href = NULL;
 
    if (! (doc = htmlParseFile (misc->ncc_html, "UTF-8")))
       failure (misc, "fill_daisy_struct_2 ()", errno);
@@ -254,6 +241,7 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
       snprintf (misc->str, MAX_STR, gettext ("Cannot read %s"), misc->ncc_html);      failure (misc, misc->str, e);
    } // if
 
+   free_page_refs (misc);
    i = misc->displaying = misc->depth = 0;
    indent = 0;
    if (misc->verbose)
@@ -264,12 +252,26 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
          break;
       if (strcasecmp (my_attribute->class, "page-normal") == 0)
       {
+         char *href = NULL;
+
          do
          {
             if (! get_tag_or_label (misc, my_attribute, ncc))
                break;
+            if (strcasecmp (misc->tag, "a") == 0 && *my_attribute->href)
+            {
+               free (href);
+               href = strdup (my_attribute->href);
+            } // if
          } while (*misc->label == 0);
          daisy[i].page_number = atoi (misc->label);
+// a page marker pointing to the same place as the last heading starts
+// with that item, not with the next one
+         if (i > 0 && href && heading_href &&
+             strcasecmp (href, heading_href) == 0)
+            daisy[i - 1].page_number = daisy[i].page_number;
+         add_page_ref (misc, href, daisy[i].page_number);
+         free (href);
       } // if (strcasecmp (my_attribute->class, "page-normal")
 
       if (strcasecmp (misc->tag, "h1") == 0 ||
@@ -292,6 +294,8 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
             if (! get_tag_or_label (misc, my_attribute, ncc))
                break;
          } while (strcasecmp (misc->tag, "a") != 0);
+         free (heading_href);
+         heading_href = strdup (my_attribute->href);
          free (daisy[i].smil_anchor);
          daisy[i].smil_anchor = strdup ("");
          if (strchr (my_attribute->href, '#'))
@@ -324,6 +328,7 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
                     daisy[i - 1].page_number;
       } // if (strcasecmp (misc->tag, "h1") == 0 || ...
    } // while
+   free (heading_href);
    misc->displaying = i;
    parse_smil_2 (misc, my_attribute, daisy);
    xmlTextReaderClose (ncc);

@@ -109,6 +109,14 @@ typedef struct My_attribute
         value[MAX_STR];
 } my_attribute_t;
 
+// DAISY 2.02: one entry per page marker of ncc.html, i.e.
+// <span class="page-normal"><a href="smil#id">page</a></span>
+typedef struct Page_ref
+{
+   char *smil, *id;
+   int page;
+} page_ref_t;
+
 typedef struct Misc
 {
    int playing, just_this_item, current_page_number;
@@ -149,6 +157,8 @@ typedef struct Misc
    int use_OPF, use_NCX; // for testing
    int discinfo;
    char discinfo_title[MAX_STR + 1];
+   page_ref_t *page_refs;
+   int total_page_refs;
 } misc_t;
 
 typedef struct Audio_Info
@@ -193,8 +203,7 @@ extern int get_tag_or_label (misc_t *, my_attribute_t *, xmlTextReaderPtr);
 extern void get_clips (misc_t *, my_attribute_t *);
 extern void fill_daisy_struct_2 (misc_t *, my_attribute_t *, daisy_t *);
 extern void fill_item (misc_t *, daisy_t *);
-extern int get_page_number_2 (misc_t *, my_attribute_t *,
-                              daisy_t *, char *);
+extern int get_page_number_2 (misc_t *, const char *, const char *);
 extern void read_daisy_3 (misc_t *, my_attribute_t *, daisy_t *);
 extern void fill_page_numbers (misc_t *, daisy_t *, my_attribute_t *);
 extern int get_page_number_3 (misc_t *, my_attribute_t *);

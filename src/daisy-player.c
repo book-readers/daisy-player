@@ -159,7 +159,7 @@ void get_bookmark (misc_t *misc, my_attribute_t *my_attribute)
 void get_next_audio_tag (misc_t *misc, my_attribute_t *my_attribute,
                     daisy_t *daisy)
 {
-   int eof;
+   int eof, new_page = 0;
 
    while (1)
    {
@@ -171,12 +171,14 @@ void get_next_audio_tag (misc_t *misc, my_attribute_t *my_attribute,
          get_clips (misc, my_attribute);
          return;
       } // if
+// DAISY 2.02: the page markers of ncc.html point to a <par> or a <text>
+// element. Don't return at once: this element may also be the start of
+// the next item, which is checked below.
       if (strcasestr (misc->daisy_version, "2.02") &&
-          strcasecmp (misc->tag, "text") == 0)
-      {
-         if (get_page_number_2 (misc, my_attribute, daisy, my_attribute->src))
-            return;
-      } // if
+          misc->playing >= 0 &&
+          get_page_number_2 (misc, daisy[misc->playing].smil_file,
+                             my_attribute->id))
+         new_page = 1;
       if (strcasestr (misc->daisy_version, "3") &&
           (strcasecmp (misc->tag, "pagenum") == 0 ||
            strcasecmp (my_attribute->class, "pagenum") == 0))
@@ -233,6 +235,10 @@ void get_next_audio_tag (misc_t *misc, my_attribute_t *my_attribute,
             } // if
          } // if
       } // if
+// a new page starts here: let the caller show it (and stop here when
+// looking for a page) before the next audio clip
+      if (new_page)
+         return;
    } // while
    view_screen (misc, daisy);
 } // get_next_audio_tag
@@ -451,7 +457,13 @@ void open_smil_file (misc_t *misc, my_attribute_t *my_attribute,
       if (! get_tag_or_label (misc, my_attribute, misc->reader))
          break;;
       if (strcasecmp (my_attribute->id, anchor) == 0)
+      {
+// DAISY 2.02: a page often starts at the beginning of an item; the
+// anchor is then also a page marker of ncc.html
+         if (strcasestr (misc->daisy_version, "2.02"))
+            get_page_number_2 (misc, smil_file, anchor);
          break;
+      } // if
    } // while
 } // open_smil_file
 
@@ -2085,6 +2097,8 @@ int main (int argc, char *argv[])
    misc.speed = 1;
    misc.playing = misc.just_this_item = -1;
    misc.discinfo = 0;
+   misc.page_refs = NULL;
+   misc.total_page_refs = 0;
    misc.cd_type = -1;
    misc.ignore_bookmark = 0;
    misc.current_sink = 0;
