@@ -401,7 +401,7 @@ void start_playing (misc_t *misc, daisy_t *daisy, audio_info_t *sound_devices)
    if (misc->playing == -1)
       return;
    if (misc->clip_end - misc->clip_begin <= 0)
-      failure (misc, "end < begin", errno);
+      failure (misc, "end < begin", 0);
    view_page (misc, daisy);
    switch ((misc->player_pid = fork ()))
    {
@@ -434,7 +434,7 @@ void open_smil_file (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = file_errno (smil_file);
       snprintf (str, MAX_STR, "htmlParseFile (%s)", smil_file);
       failure (misc,  str, e);
    } // if
@@ -443,7 +443,7 @@ void open_smil_file (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = file_errno (smil_file);
       snprintf (str, MAX_STR, "open_smil_file(): %s", smil_file);
       failure (misc, str, e);
    } // if
@@ -1915,7 +1915,7 @@ void handle_discinfo (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = file_errno (discinfo_html);
       snprintf (str, MAX_STR, gettext ("Cannot read %s"), discinfo_html);
       xmlTextReaderClose (di);
       xmlFreeDoc (doc);
@@ -1957,7 +1957,7 @@ void handle_discinfo (misc_t *misc, my_attribute_t *my_attribute,
             int e;
             char str[MAX_STR];
 
-            e = got_name ? errno : ENOENT;
+            e = file_errno (daisy[i].filename);
             snprintf (str, MAX_STR, gettext ("Cannot read %s"),
                got_name ? daisy[i].filename : my_attribute->href);
             failure (misc, str, e);
@@ -2137,9 +2137,9 @@ int main (int argc, char *argv[])
    make_tmp_dir (&misc);
    misc.cddb_flag = 'y';
    if (! setlocale (LC_ALL, ""))
-      failure (&misc, "setlocale ()", errno);
+      failure (&misc, "setlocale ()", 0);
    if (! setlocale (LC_NUMERIC, "C"))
-      failure (&misc, "setlocale ()", errno);
+      failure (&misc, "setlocale ()", 0);
    textdomain (PACKAGE);
    snprintf (str, MAX_STR, "%s/", LOCALEDIR);
    bindtextdomain (PACKAGE, str);
@@ -2505,7 +2505,7 @@ int main (int argc, char *argv[])
    initscr ();
    if (! (misc.titlewin = newwin (2, 80,  0, 0)) ||
        ! (misc.screenwin = newwin (23, 80, 2, 0)))
-      failure (&misc, "No curses", errno);
+      failure (&misc, "No curses", 0);
    getmaxyx (misc.screenwin, misc.max_y, misc.max_x);
 
    if (misc.cd_type != CDIO_DISC_MODE_CD_DA)
@@ -2530,11 +2530,11 @@ int main (int argc, char *argv[])
             xmlTextReaderPtr reader;
 
             if (! (doc = htmlParseFile (misc.ncc_html, "UTF-8")))
-               failure (&misc, misc.ncc_html, errno);
+               failure (&misc, misc.ncc_html, file_errno (misc.ncc_html));
             if (! (reader = xmlReaderWalker (doc)))
             {
                int e;
-               e = errno;
+               e = file_errno (misc.ncc_html);
                snprintf (misc.str, MAX_STR,
                            gettext ("Cannot read %s"), misc.ncc_html);
                remove_tmp_dir (&misc);
@@ -2587,11 +2587,13 @@ int main (int argc, char *argv[])
                } // if
                if (! (doc = htmlParseFile (daisy[i].smil_file, "UTF-8")))
                {
-                  failure (&misc, daisy[i].smil_file, errno);
+                  failure (&misc, daisy[i].smil_file,
+                           file_errno (daisy[i].smil_file));
                } // if
                if (! (last = xmlReaderWalker (doc)))
                {
-                  failure (&misc, daisy[i].smil_file, errno);
+                  failure (&misc, daisy[i].smil_file,
+                           file_errno (daisy[i].smil_file));
                } // if
                while (1)
                {

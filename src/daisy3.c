@@ -116,7 +116,8 @@ void fill_page_numbers (misc_t *misc, daisy_t *daisy,
       if (! (doc = htmlParseFile (daisy[misc->current].xml_file, "UTF-8")))
          return;
       if (! (page = xmlReaderWalker (doc)))
-         failure (misc, daisy[misc->current].xml_file, errno);
+         failure (misc, daisy[misc->current].xml_file,
+                  file_errno (daisy[misc->current].xml_file));
 
       while (1)
       {
@@ -198,7 +199,7 @@ void parse_page_number (misc_t *misc, my_attribute_t *my_attribute,
             free (anchor);
             snprintf (str, MAX_STR, gettext ("Cannot read %s"),
                       src ? src : my_attribute->src);
-            failure (misc, str, src ? errno : ENOENT);
+            failure (misc, str, file_errno (src));
          } // if
 
          if (*anchor)

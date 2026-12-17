@@ -198,6 +198,7 @@ extern void player_ended (int sig);
 extern char *convert_URL_name (misc_t *, char *);
 extern char *get_realpath_name (const char *, const char *);
 extern int set_realpath_name (const char *, const char *, char **);
+extern int file_errno (const char *);
 extern void failure (misc_t *, char *, int);
 extern int get_tag_or_label (misc_t *, my_attribute_t *, xmlTextReaderPtr);
 extern void get_clips (misc_t *, my_attribute_t *);

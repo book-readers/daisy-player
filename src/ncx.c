@@ -255,7 +255,7 @@ void parse_ncx (misc_t *misc, my_attribute_t *my_attribute,
    int i;
 
    if (misc->items_in_ncx == 0)
-      failure (misc, gettext ("No items found. Try option \"-O\"."), errno);
+      failure (misc, gettext ("No items found. Try option \"-O\"."), 0);
 
    misc->total_items = misc->items_in_ncx;
    if (misc->total_items == 0)

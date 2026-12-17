@@ -108,13 +108,14 @@ void parse_smil_2 (misc_t *misc, my_attribute_t *my_attribute, daisy_t *daisy)
       if (*daisy[misc->current].smil_file == 0)
          continue;
       if (! (doc = htmlParseFile (daisy[misc->current].smil_file, "UTF-8")))
-         failure (misc, daisy[misc->current].smil_file, errno);
+         failure (misc, daisy[misc->current].smil_file,
+                  file_errno (daisy[misc->current].smil_file));
       if (! (parse = xmlReaderWalker (doc)))
       {
          int e;
          char str[MAX_STR];
 
-         e = errno;
+         e = file_errno (daisy[misc->current].smil_file);
          snprintf (str, MAX_STR,
                 gettext ("Cannot read %s"), daisy[misc->current].smil_file);
          failure (misc, str, e);
@@ -232,12 +233,12 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
    char *heading_href = NULL;
 
    if (! (doc = htmlParseFile (misc->ncc_html, "UTF-8")))
-      failure (misc, "fill_daisy_struct_2 ()", errno);
+      failure (misc, misc->ncc_html, file_errno (misc->ncc_html));
    if (! (ncc = xmlReaderWalker (doc)))
    {
       int e;
 
-      e = errno;
+      e = file_errno (misc->ncc_html);
       snprintf (misc->str, MAX_STR, gettext ("Cannot read %s"), misc->ncc_html);      failure (misc, misc->str, e);
    } // if
 

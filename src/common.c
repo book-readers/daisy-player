@@ -36,7 +36,7 @@ void open_xml_file (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = file_errno (xml_file);
       snprintf (str, MAX_STR, "open_xml_file (%s)", xml_file);
       failure (misc, str, e);
    } // if
@@ -45,7 +45,7 @@ void open_xml_file (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = file_errno (xml_file);
       snprintf (str, MAX_STR, "open_xml_file (%s)", xml_file);
       failure (misc, str, e);
    } // if
@@ -90,11 +90,27 @@ char *convert_URL_name (misc_t *misc, char *file)
    return misc->str;
 } // convert_URL_name
 
+int file_errno (const char *file)
+{
+// To be called when libxml2 could not read file: libxml2 doesn't set
+// errno reliably, so tell why the file can't be read, if that is the
+// reason, or return 0 if the file is readable (it is then malformed).
+   if (file == NULL || *file == 0)
+      return ENOENT;
+   if (access (file, R_OK) == -1)
+      return errno;
+   return 0;
+} // file_errno
+
 void failure (misc_t *misc, char *str, int e)
 {
+// e is an errno value, or 0 when the error doesn't come from the system
    endwin ();
    beep ();
-   printf ("\n\n%s: %s\n", str, strerror (e));
+   if (e)
+      printf ("\n\n%s: %s\n", str, strerror (e));
+   else
+      printf ("\n\n%s\n", str);
    fflush (stdout);
    remove_tmp_dir (misc);
    system ("reset");
@@ -794,7 +810,7 @@ int get_tag_or_label (misc_t *misc, my_attribute_t *my_attribute,
    {
       failure (misc, "xmlTextReaderRead ()\n"
                "Can't handle this DTB structure!\n"
-               "Don't know how to handle it yet, sorry. (-:\n", errno);
+               "Don't know how to handle it yet, sorry. (-:\n", 0);
       break;
    }
    case 0:
@@ -814,7 +830,7 @@ int get_tag_or_label (misc_t *misc, my_attribute_t *my_attribute,
       int e;
       char str[MAX_STR];
 
-      e = errno;
+      e = 0;
       snprintf (str, MAX_STR, gettext ("Cannot read type: %d"), type);
       failure (misc, str, e);
       break;
