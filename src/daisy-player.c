@@ -1898,7 +1898,7 @@ void handle_discinfo (misc_t *misc, my_attribute_t *my_attribute,
    wattron (misc->titlewin, A_BOLD);
    snprintf (str, MAX_STR - 1, gettext (
         "Daisy-player - Version %s - (C)2021 J. Lemmens"), PACKAGE_VERSION);
-   mvwprintw (misc->titlewin, 0, 0, str);
+   mvwprintw (misc->titlewin, 0, 0, "%s", str);
 
    total_time = time = hours = minutes = seconds = 0;
    mvwprintw (misc->titlewin, 1, 0,
@@ -1937,7 +1937,7 @@ void handle_discinfo (misc_t *misc, my_attribute_t *my_attribute,
                strcpy (misc->discinfo_title, misc->label);
                mvwprintw (misc->titlewin, 0,
                        80 - strlen (misc->discinfo_title),
-                       misc->discinfo_title);
+                       "%s", misc->discinfo_title);
                wrefresh (misc->titlewin);
                break;
             } // if
@@ -2662,7 +2662,7 @@ int main (int argc, char *argv[])
    wattron (misc.titlewin, A_BOLD);
    snprintf (str, MAX_STR - 1, gettext (
         "Daisy-player - Version %s - (C)2021 J. Lemmens"), PACKAGE_VERSION);
-   mvwprintw (misc.titlewin, 0, 0, str);
+   mvwprintw (misc.titlewin, 0, 0, "%s", str);
    wrefresh (misc.titlewin);
 
    if (strlen (misc.daisy_title) + strlen (str) >= 80)
