@@ -102,7 +102,7 @@ int file_errno (const char *file)
    return 0;
 } // file_errno
 
-void failure (misc_t *misc, char *str, int e)
+void failure (misc_t *misc, const char *str, int e)
 {
 // e is an errno value, or 0 when the error doesn't come from the system
    endwin ();
