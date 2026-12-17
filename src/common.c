@@ -600,15 +600,10 @@ void remove_tmp_dir (misc_t *misc)
    } // if
 
    snprintf (misc->cmd, MAX_CMD - 1, "rm -rf %s", misc->tmp_dir);
+   errno = 0;
    if (system (misc->cmd) != 0)
    {
-      int e;
-      char *str;
-
-      e = errno;
-      str = malloc (strlen (misc->cmd) + strlen (strerror (e)) + 10);
-      sprintf (str, "%s: %s\n", misc->cmd, strerror (e));
-      failure (misc, str, e);
+      failure (misc, misc->cmd, errno);
    } // if
 } // remove_tmp_dir
 
