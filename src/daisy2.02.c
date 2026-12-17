@@ -29,7 +29,6 @@ int get_page_number_2 (misc_t *misc, my_attribute_t *my_attribute,
 
    if (daisy[misc->playing].page_number == 0)
       return 0;
-   src = malloc (strlen (misc->daisy_mp) + strlen (attr) + 3);
    anchor = strdup ("");
    if (strchr (attr, '#'))
    {
@@ -37,15 +36,15 @@ int get_page_number_2 (misc_t *misc, my_attribute_t *my_attribute,
       anchor = strdup (strchr (attr, '#') + 1);
       *strchr (attr, '#') = 0;
    } // if
-   get_realpath_name (misc->daisy_mp, attr, src);
-   doc = htmlParseFile (src, "UTF-8");
-   if (! (page = xmlReaderWalker (doc)))
+   if (! (src = get_realpath_name (misc->daisy_mp, attr)) ||
+       ! (doc = htmlParseFile (src, "UTF-8")) ||
+       ! (page = xmlReaderWalker (doc)))
    {
       int e;
       char str[MAX_STR];
 
-      e = errno;
-      snprintf (str, MAX_STR, gettext ("Cannot read %s"), src);
+      e = src ? errno : ENOENT;
+      snprintf (str, MAX_STR, gettext ("Cannot read %s"), src ? src : attr);
       free (anchor);
       free (src);
       failure (misc, str, e);
@@ -154,12 +153,9 @@ void parse_smil_2 (misc_t *misc, my_attribute_t *my_attribute, daisy_t *daisy)
                          (strchr (my_attribute->src, '#') + 1);
                   *strchr (my_attribute->src, '#') = 0;
                } // if
-               daisy[misc->current].xml_file = realloc
-                   (daisy[misc->current].xml_file,
-                    strlen (misc->daisy_mp) + strlen (my_attribute->src) + 5);
-               get_realpath_name (misc->daisy_mp,
+               set_realpath_name (misc->daisy_mp,
                                   convert_URL_name (misc, my_attribute->src),
-                                  daisy[misc->current].xml_file);
+                                  &daisy[misc->current].xml_file);
                break;
             } // if                                           
          } // while
@@ -178,12 +174,9 @@ void parse_smil_2 (misc_t *misc, my_attribute_t *my_attribute, daisy_t *daisy)
                   strcpy (daisy[misc->current].first_id, my_attribute->id);
             } // if
             misc->has_audio_tag = 1;
-            misc->current_audio_file = realloc
-                    (misc->current_audio_file,
-                     strlen (misc->daisy_mp) + strlen (my_attribute->src) + 5);
-            get_realpath_name (misc->daisy_mp,
+            set_realpath_name (misc->daisy_mp,
                         convert_URL_name (misc, my_attribute->src),
-                        misc->current_audio_file);
+                        &misc->current_audio_file);
             get_clips (misc, my_attribute);
             daisy[misc->current].begin = misc->clip_begin;
             daisy[misc->current].duration +=
@@ -308,11 +301,13 @@ void fill_daisy_struct_2 (misc_t *misc, my_attribute_t *my_attribute,
                    (strchr (my_attribute->href, '#') + 1);
             *strchr (my_attribute->href, '#') = 0;
          } // if
-         daisy[i].smil_file = realloc
-                  (daisy[i].smil_file,
-                   strlen (misc->daisy_mp) + strlen (my_attribute->href) + 5);
-         get_realpath_name (misc->daisy_mp, convert_URL_name (misc,
-                        my_attribute->href), daisy[i].smil_file);
+         if (! set_realpath_name (misc->daisy_mp, convert_URL_name (misc,
+                        my_attribute->href), &daisy[i].smil_file))
+         {
+            snprintf (misc->str, MAX_STR,
+                      gettext ("Cannot read %s"), my_attribute->href);
+            failure (misc, misc->str, ENOENT);
+         } // if
          do
          {
             if (! get_tag_or_label (misc, my_attribute, ncc))

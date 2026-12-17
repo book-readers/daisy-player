@@ -146,12 +146,9 @@ void fill_smil_anchor_ncx (misc_t *misc, my_attribute_t *my_attribute,
                             (strchr (my_attribute->src, '#') + 1);
                         *strchr (my_attribute->src, '#') = 0;
                      } // if
-                     daisy[misc->current].xml_file = realloc
-                        (daisy[misc->current].xml_file, strlen
-                        (misc->daisy_mp) + strlen (my_attribute->src) + 5);
-                     get_realpath_name (misc->daisy_mp,
+                     set_realpath_name (misc->daisy_mp,
                                   convert_URL_name (misc, my_attribute->src),
-                                  daisy[misc->current].xml_file);
+                                  &daisy[misc->current].xml_file);
                      break;
                   } // if
                } // while

@@ -28,7 +28,8 @@ int get_page_number_3 (misc_t *misc, my_attribute_t *my_attribute)
          return 0;
       if (strcasecmp (misc->tag, "text") == 0)
       {
-         char *file, *anchor;
+         char *file = NULL, *anchor;
+         const char *name;
          xmlTextReaderPtr page;
          htmlDocPtr doc;
 
@@ -38,12 +39,10 @@ int get_page_number_3 (misc_t *misc, my_attribute_t *my_attribute)
             anchor = strdup (strchr (my_attribute->src, '#') + 1);
             *strchr (my_attribute->src, '#') = 0;
          } // if
-         file = malloc (strlen (misc->daisy_mp) +
-                        strlen (my_attribute->src) + 5);
-         get_realpath_name (misc->daisy_mp,
-                        convert_URL_name (misc, my_attribute->src), file);
-         doc = htmlParseFile (file, "UTF-8");
-         if (! (page = xmlReaderWalker (doc)))
+         name = convert_URL_name (misc, my_attribute->src);
+         if (! (file = get_realpath_name (misc->daisy_mp, name)) ||
+             ! (doc = htmlParseFile (file, "UTF-8")) ||
+             ! (page = xmlReaderWalker (doc)))
          {
             misc->ncx_failed = 1;
             return EXIT_FAILURE;
@@ -184,20 +183,22 @@ void parse_page_number (misc_t *misc, my_attribute_t *my_attribute,
          htmlDocPtr doc;
          xmlTextReaderPtr text;
 
-         src = malloc
-              (strlen (misc->daisy_mp) + strlen (my_attribute->src) + 3);
          anchor = strdup ("");
          if (strchr (my_attribute->src, '#'))
          {
             anchor = strdup (strchr (my_attribute->src, '#') + 1);
             *strchr (my_attribute->src, '#') = 0;
          } // if
-         get_realpath_name (misc->daisy_mp, my_attribute->src, src);
-         doc = htmlParseFile (src, "UTF-8");
-         if (! (text = xmlReaderWalker (doc)))
+         if (! (src = get_realpath_name (misc->daisy_mp, my_attribute->src)) ||
+             ! (doc = htmlParseFile (src, "UTF-8")) ||
+             ! (text = xmlReaderWalker (doc)))
          {
+            char str[MAX_STR];
+
             free (anchor);
-            failure (misc, src, errno);
+            snprintf (str, MAX_STR, gettext ("Cannot read %s"),
+                      src ? src : my_attribute->src);
+            failure (misc, str, src ? errno : ENOENT);
          } // if
 
          if (*anchor)

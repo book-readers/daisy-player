@@ -152,12 +152,9 @@ void parse_smil_opf (misc_t *misc, my_attribute_t *my_attribute,
                             (strchr (my_attribute->src, '#') + 1);
             *strchr (my_attribute->src, '#') = 0;
          } // if
-         daisy[i].xml_file = realloc
-               (daisy[misc->current].xml_file, strlen
-               (misc->daisy_mp) + strlen (my_attribute->src) + 5);
-         get_realpath_name (misc->daisy_mp,
+         set_realpath_name (misc->daisy_mp,
               convert_URL_name (misc, my_attribute->src),
-              daisy[i].xml_file);
+              &daisy[i].xml_file);
          get_label_opf (misc, my_attribute, daisy, i);
          return;
       } // if
@@ -215,11 +212,9 @@ void fill_smil_anchor_opf (misc_t *misc, my_attribute_t *my_attribute,
             daisy[misc->current].x = 0;
             *daisy[misc->current].label = 0;
             daisy[misc->current].page_number = 0;
-            daisy[misc->current].smil_file = malloc (strlen
-                         (misc->daisy_mp) + strlen (my_attribute->href) + 5);
-            get_realpath_name (misc->daisy_mp,
+            set_realpath_name (misc->daisy_mp,
                       convert_URL_name (misc, my_attribute->href),
-                      daisy[misc->current].smil_file);
+                      &daisy[misc->current].smil_file);
 
             parse_smil_opf (misc, my_attribute, daisy, misc->current);
             misc->current++;

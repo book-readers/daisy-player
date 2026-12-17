@@ -166,11 +166,8 @@ void get_next_audio_tag (misc_t *misc, my_attribute_t *my_attribute,
       eof = 1 - get_tag_or_label (misc, my_attribute, misc->reader);
       if (strcasecmp (misc->tag, "audio") == 0)
       {
-         misc->current_audio_file = realloc
-                  (misc->current_audio_file,
-                   strlen (misc->daisy_mp) + strlen (my_attribute->src) + 5);
-         get_realpath_name (misc->daisy_mp, convert_URL_name (misc,
-                   my_attribute->src), misc->current_audio_file);
+         set_realpath_name (misc->daisy_mp, convert_URL_name (misc,
+                   my_attribute->src), &misc->current_audio_file);
          get_clips (misc, my_attribute);
          return;
       } // if
@@ -1938,21 +1935,19 @@ void handle_discinfo (misc_t *misc, my_attribute_t *my_attribute,
       {
          htmlDocPtr doc2;
          xmlTextReaderPtr href;
+         int got_name;
 
-         free (daisy[i].filename);
-         daisy[i].filename = malloc (strlen (misc->daisy_mp) +
-                             strlen (my_attribute->href) + 5);
-         get_realpath_name (misc->daisy_mp, my_attribute->href,
-                        daisy[i].filename);
-         doc2 = htmlParseFile (daisy[i].filename, "UTF-8");
-         if (! (href = xmlReaderWalker (doc2)))
+         if (! (got_name = set_realpath_name (misc->daisy_mp, my_attribute->href,
+                                              &daisy[i].filename)) ||
+             ! (doc2 = htmlParseFile (daisy[i].filename, "UTF-8")) ||
+             ! (href = xmlReaderWalker (doc2)))
          {
             int e;
             char str[MAX_STR];
 
-            e = errno;
-            snprintf (str, MAX_STR,
-               gettext ("Cannot read %s"), daisy[i].filename);
+            e = got_name ? errno : ENOENT;
+            snprintf (str, MAX_STR, gettext ("Cannot read %s"),
+               got_name ? daisy[i].filename : my_attribute->href);
             failure (misc, str, e);
          } // if
 

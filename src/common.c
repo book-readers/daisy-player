@@ -110,14 +110,15 @@ void player_ended (int sig)
    while ((kidpid = waitpid (-1, &status, WNOHANG)) > 0);
 } // player_ended
 
-void get_realpath_name (char *dir, char *search_str, char *found)
+static char *search_file (const char *dir, const char *name)
 {
+   // The first match in a directory ends the search in that directory, a match
+   // in a later subdirectory replaces it.
    int total, n;
-   struct dirent **namelist;char *basec;
+   char *found = NULL;
+   struct dirent **namelist;
 
-   basec = strdup (search_str);
-   search_str = basename (basec);
-   total = scandir ((const char *) dir, &namelist, NULL, alphasort);
+   total = scandir (dir, &namelist, NULL, alphasort);
    if (total == -1)
    {
       printf ("\nscandir: %s: %s\n", dir, strerror (errno));
@@ -128,36 +129,60 @@ void get_realpath_name (char *dir, char *search_str, char *found)
       char *path;
 
       path = malloc (strlen (dir) + strlen (namelist[n]->d_name) + 2);
-      if (dir[strlen (dir) - 1] == '/')
-         sprintf (path, "%s/%s", dir, namelist[n]->d_name);
-      else
-         sprintf (path, "%s/%s", dir, namelist[n]->d_name);
-      if (strcasecmp (namelist[n]->d_name, search_str) == 0)
+      sprintf (path, "%s/%s", dir, namelist[n]->d_name);
+      if (strcasecmp (namelist[n]->d_name, name) == 0)
       {
-         strcpy (found, path);
-         free (path);
+         for (; n < total; n++)
+            free (namelist[n]);
          free (namelist);
-         return;
+         free (found);
+         return path;
+      } // if
+      if (strcmp (namelist[n]->d_name, ".") != 0 &&
+          strcmp (namelist[n]->d_name, "..") != 0 &&
+          namelist[n]->d_type == DT_DIR)
+      {
+         char *sub_found = search_file (path, name);
+
+         if (sub_found)
+         {
+            free (found);
+            found = sub_found;
+         } // if
       } // if
       free (path);
-      if (strcmp (namelist[n]->d_name, ".") == 0 ||
-          strcmp (namelist[n]->d_name, "..") == 0)
-         continue;
-      if (namelist[n]->d_type == DT_DIR)
-      {
-         char *new_dir;
-
-         new_dir = malloc (strlen (dir) + strlen (namelist[n]->d_name) + 2);
-         if (dir[strlen (dir) - 1] != '/')
-            sprintf (new_dir, "%s/%s", dir, namelist[n]->d_name);
-         else
-            sprintf (new_dir, "%s/%s", dir, namelist[n]->d_name);
-         get_realpath_name (new_dir, search_str, found);
-         free (new_dir);
-      } // if
+      free (namelist[n]);
    } // for
    free (namelist);
-} // get_realpath_name                                           
+
+   return found;
+} // search_file
+
+char *get_realpath_name (const char *dir, const char *search_str)
+{
+// Look for a file called basename (search_str), case ignored, in dir and
+// its subdirectories. Returns a newly allocated path, or NULL when there
+// is no such file.
+   char *basec, *found;
+
+   basec = strdup (search_str);
+   found = search_file (dir, basename (basec));
+   free (basec);
+   return found;
+} // get_realpath_name
+
+int set_realpath_name (const char *dir, const char *search_str, char **dest)
+{
+// Replace *dest (an allocated string or NULL) by the path found by
+// get_realpath_name (), or by "" when there is no such file.
+// Returns 1 if the file was found, 0 otherwise.
+   char *found;
+
+   found = get_realpath_name (dir, search_str);
+   free (*dest);
+   *dest = found ? found : strdup ("");
+   return found != NULL;
+} // set_realpath_name
 
 char *get_dir_content (misc_t *misc, char *dir_name, char *search_str)
 {
@@ -209,8 +234,16 @@ char *get_dir_content (misc_t *misc, char *dir_name, char *search_str)
 void find_index_names (misc_t *misc)
 {
    char *dirc;
+   char *ncc;
 
-   get_realpath_name (misc->daisy_mp, "ncc.html", misc->ncc_html);
+// DAISY 3 and EPUB books have no ncc.html
+   *misc->ncc_html = 0;
+   if ((ncc = get_realpath_name (misc->daisy_mp, "ncc.html")))
+   {
+      strncpy (misc->ncc_html, ncc, MAX_STR - 1);
+      misc->ncc_html[MAX_STR - 1] = 0;
+      free (ncc);
+   } // if
    *misc->ncx_name = 0;
    strcpy (misc->ncx_name,
             get_dir_content (misc, misc->daisy_mp, ".ncx"));
