@@ -37,10 +37,16 @@ void put_bookmark (misc_t *misc)
    if (misc->playing >= 0)
       xmlTextWriterWriteFormatAttribute
          (writer, BAD_CAST "item", "%d", misc->playing);
+   else if (misc->pause_resume_playing >= 0)
+      xmlTextWriterWriteFormatAttribute
+         (writer, BAD_CAST "item", "%d", misc->pause_resume_playing);
    else
       xmlTextWriterWriteFormatAttribute
          (writer, BAD_CAST "item", "%d", misc->current);
-   if (misc->playing == -1 && misc->player_pid == -2)
+   if (misc->playing == -1 && misc->pause_resume_playing >= 0)
+      xmlTextWriterWriteFormatAttribute (writer, BAD_CAST
+          "elapsed_seconds", "%ld", (long) misc->pause_seconds);
+   else if (misc->playing == -1 && misc->player_pid == -2)
       xmlTextWriterWriteFormatAttribute (writer, BAD_CAST
           "elapsed_seconds", "0");
    else
@@ -1255,8 +1261,9 @@ void browse (misc_t *misc, my_attribute_t *my_attribute,
    }
    else
    {
-      get_bookmark (misc, my_attribute);
+      misc->elapsed_seconds = 0;
       load_xml (misc, my_attribute);
+      get_bookmark (misc, my_attribute);
       go_to_time (misc, daisy, my_attribute, sound_devices, misc->elapsed_seconds);
    } //if
    if (misc->option_d)
