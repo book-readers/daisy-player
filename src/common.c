@@ -271,6 +271,19 @@ void find_index_names (misc_t *misc)
    misc->daisy_mp = strdup (dirname (dirc));
 } // find_index_names
 
+time_t get_position (misc_t *misc)
+{
+// Position in the item being played, in seconds of the recording: the
+// time elapsed since misc->elapsed_seconds, multiplied by the speed.
+   return (time_t) ((time (NULL) - misc->elapsed_seconds) * misc->speed + 0.5);
+} // get_position
+
+void set_position (misc_t *misc, time_t secs)
+{
+// The item being played is now at secs seconds of the recording.
+   misc->elapsed_seconds = time (NULL) - (time_t) (secs / misc->speed + 0.5);
+} // set_position
+
 void kill_player (misc_t *misc)
 {
    while (kill (misc->player_pid, SIGHUP) == 0);
@@ -294,7 +307,7 @@ void skip_right (misc_t *misc, daisy_t *daisy,
    misc->current = misc->displaying = misc->playing;
    wmove (misc->screenwin, daisy[misc->current].y, daisy[misc->current].x);
    wrefresh (misc->screenwin);\
-   secs = time (NULL) - misc->elapsed_seconds;
+   secs = get_position (misc);
    if (secs + 10 >= daisy[misc->current].duration)
    {
       if (misc->just_this_item >= 0 &&

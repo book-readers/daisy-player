@@ -51,7 +51,7 @@ void put_bookmark (misc_t *misc)
           "elapsed_seconds", "0");
    else
       xmlTextWriterWriteFormatAttribute (writer, BAD_CAST
-        "elapsed_seconds", "%ld", time (NULL) - misc->elapsed_seconds);
+        "elapsed_seconds", "%ld", (long) get_position (misc));
    xmlTextWriterWriteFormatAttribute (writer, BAD_CAST
                    "level", "%d", misc->level);
    xmlTextWriterEndElement (writer);
@@ -287,7 +287,7 @@ void view_time (misc_t *misc, daisy_t *daisy)
    }
    else
    {
-      elapsed_seconds = (float) (time (NULL) - misc->elapsed_seconds);
+      elapsed_seconds = get_position (misc);
       remain_seconds = daisy[misc->playing].duration - elapsed_seconds;
    } // if
    elapsed_seconds /= misc->speed;
@@ -592,7 +592,7 @@ void pause_resume (misc_t *misc, my_attribute_t *my_attribute,
       select_next_output_device (misc, daisy, sound_devices);
    if (misc->playing > -1)
    {
-      misc->pause_seconds = time (NULL) - misc->elapsed_seconds;
+      misc->pause_seconds = get_position (misc);
       misc->pause_resume_playing = misc->playing;
       misc->pause_resume_id = strdup (misc->current_id);
       misc->playing = -1;
@@ -1137,13 +1137,14 @@ void go_to_time (misc_t *misc, daisy_t *daisy,
          secs = 0;
       else
       {
-         secs = (time_str[0] - '0') * 600 + (time_str[1] - '0')* 60 +
-             (time_str[3] - '0') * 10 + (time_str[4] - '0');
+// the times shown are listening times, at the current speed
+         secs = ((time_str[0] - '0') * 600 + (time_str[1] - '0')* 60 +
+             (time_str[3] - '0') * 10 + (time_str[4] - '0')) * misc->speed;
       } // if
    }
    else
       secs = flag;
-   if (secs >= daisy[misc->current].duration / misc->speed)
+   if (secs >= daisy[misc->current].duration)
    {
       beep ();
       secs = 0;
@@ -1152,7 +1153,7 @@ void go_to_time (misc_t *misc, daisy_t *daisy,
    {
       misc->player_pid = play_track (misc, sound_devices,
                          daisy[misc->current].first_lsn + (secs * 75));
-      misc->elapsed_seconds = time (NULL) - secs;        
+      set_position (misc, secs);
       free (misc->prev_id);      misc->prev_id = strdup (misc->current_id);
       return;
    } // if
@@ -1177,7 +1178,7 @@ void go_to_time (misc_t *misc, daisy_t *daisy,
    } while (sub_dur < secs);
    offset = secs - old_dur;
    misc->clip_begin += offset;
-   misc->elapsed_seconds = time (NULL) - (time_t) secs;
+   set_position (misc, secs);
    view_time (misc, daisy);
    start_playing (misc, daisy, sound_devices);
    view_screen (misc, daisy);
@@ -1198,7 +1199,7 @@ void skip_left (misc_t *misc, my_attribute_t *my_attribute,
    misc->current = misc->displaying = misc->playing;
    wmove (misc->screenwin, daisy[misc->current].y, daisy[misc->current].x);
    wrefresh (misc->screenwin);
-   secs = time (NULL) - misc->elapsed_seconds;
+   secs = get_position (misc);
    if (secs < 10)
    {
       if (misc->just_this_item >= 0 &&
@@ -1301,7 +1302,7 @@ void browse (misc_t *misc, my_attribute_t *my_attribute,
       misc->depth = 1;
       misc->player_pid = play_track (misc, sound_devices,
                                      daisy[misc->current].first_lsn + (misc->seconds * 75));
-      misc->elapsed_seconds = time (NULL) - misc->seconds;
+      set_position (misc, misc->seconds);
    } // if
    view_screen (misc, daisy);
    nodelay (misc->screenwin, TRUE);

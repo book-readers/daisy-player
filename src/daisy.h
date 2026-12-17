@@ -200,6 +200,8 @@ extern char *get_realpath_name (const char *, const char *);
 extern int set_realpath_name (const char *, const char *, char **);
 extern int file_errno (const char *);
 extern void failure (misc_t *, const char *, int);
+extern time_t get_position (misc_t *);
+extern void set_position (misc_t *, time_t);
 extern int get_tag_or_label (misc_t *, my_attribute_t *, xmlTextReaderPtr);
 extern void get_clips (misc_t *, my_attribute_t *);
 extern void fill_daisy_struct_2 (misc_t *, my_attribute_t *, daisy_t *);
