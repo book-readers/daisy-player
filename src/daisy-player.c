@@ -1152,6 +1152,9 @@ void go_to_time (misc_t *misc, daisy_t *daisy,
    } // if
 
    misc->clip_begin = 0;
+// the page at the start of the item; the page markers met on the way to
+// secs update it
+   misc->current_page_number = daisy[misc->current].page_number;
    open_smil_file (misc, my_attribute, daisy[misc->current].smil_file,
                     daisy[misc->current].smil_anchor);
    free (misc->current_id);
@@ -2099,6 +2102,7 @@ int main (int argc, char *argv[])
    misc.discinfo = 0;
    misc.page_refs = NULL;
    misc.total_page_refs = 0;
+   misc.current_page_number = 0;
    misc.cd_type = -1;
    misc.ignore_bookmark = 0;
    misc.current_sink = 0;
